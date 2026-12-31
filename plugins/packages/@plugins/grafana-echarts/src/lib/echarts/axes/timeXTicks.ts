@@ -1,7 +1,16 @@
 import { type TimeRange } from '@grafana/data';
 import { getTimeGridTicks } from 'lib/echarts/axes/timeGridTicks';
 import { AXIS_FONT_SIZE } from 'lib/echarts/options/base';
-import { getTimeAxisLabelFormatter, getTimeAxisLabelWidth } from 'lib/grafana/timeAxisFormat';
+import { measureTimeAxisLabelWidth } from 'lib/grafana/axisLabelWidth';
+import { getTimeAxisLabelFormatter, getTimeAxisLabelWidth, isCustomTimeUnit } from 'lib/grafana/timeAxisFormat';
+
+// Gestures change the visible range of a chart without the data frames. Keep the custom unit with the
+// formatter of the rendered axis, so that the labels of a pan or a pinch use the same format.
+const customUnits = new WeakMap<object, string>();
+
+export function getCustomTimeAxisUnit(formatter: unknown): string | undefined {
+  return typeof formatter === 'function' ? customUnits.get(formatter) : undefined;
+}
 
 /**
  * The tick options of a time x-axis: Grafana's time zone label formatter, and one tick list for the ticks,
@@ -11,12 +20,27 @@ import { getTimeAxisLabelFormatter, getTimeAxisLabelWidth } from 'lib/grafana/ti
  * https://echarts.apache.org/en/option.html#xAxis.axisLabel.customValues
  * https://echarts.apache.org/en/option.html#xAxis.axisLabel.hideOverlap
  */
-export function getTimeXTicks(timeRange: TimeRange, timeZone: string, plotWidth: number | undefined) {
-  const labelWidth = getTimeAxisLabelWidth(timeRange, timeZone, AXIS_FONT_SIZE);
+export function getTimeXTicks(timeRange: TimeRange, timeZone: string, plotWidth: number | undefined, unit?: string) {
+  const custom = isCustomTimeUnit(unit);
+  let labelWidth = getTimeAxisLabelWidth(timeRange, timeZone, AXIS_FONT_SIZE, unit);
   const from = timeRange.from.valueOf();
   const to = timeRange.to.valueOf();
-  const customValues = getTimeGridTicks({ from, to }, plotWidth, labelWidth, timeZone, getLabelResolution(to - from));
-  const formatter = getTimeAxisLabelFormatter(timeRange, timeZone);
+  const resolution = custom ? getCustomLabelResolution(unit.slice('time:'.length)) : getLabelResolution(to - from);
+  let customValues = getTimeGridTicks({ from, to }, plotWidth, labelWidth, timeZone, resolution);
+  const formatter = getTimeAxisLabelFormatter(timeRange, timeZone, unit);
+  if (custom) {
+    customUnits.set(formatter, unit);
+    // Custom formats with month or weekday names have labels of different widths inside the range.
+    // Each new pass uses a wider label, so the tick step only increases.
+    while (customValues.length > 0) {
+      const width = measureTimeAxisLabelWidth(customValues.map(formatter), AXIS_FONT_SIZE);
+      if (width <= labelWidth) {
+        break;
+      }
+      labelWidth = width;
+      customValues = getTimeGridTicks({ from, to }, plotWidth, labelWidth, timeZone, resolution);
+    }
+  }
   if (customValues.length === 0) {
     return { axisLabel: { hideOverlap: true, formatter } };
   }
@@ -56,6 +80,40 @@ function getLabelResolution(spanMs: number): number {
     return DAY - 60 * MINUTE;
   }
   return spanMs > MINUTE && spanMs <= DAY ? MINUTE : 0;
+}
+
+/**
+ * The smallest step that a custom Grafana date format shows. Text in brackets is literal.
+ * https://momentjs.com/docs/#/displaying/format/
+ */
+function getCustomLabelResolution(format: string): number {
+  const hour = 60 * MINUTE;
+  const tokens = format.replace(/\[[^\[\]]]*\]/g, '').replace(/\\./g, '');
+  if (tokens === '' || /[Sx]|LTS/.test(tokens)) {
+    return 0;
+  }
+  if (/[sX]/.test(tokens)) {
+    return 1000;
+  }
+  if (/m|LT|[Ll]{3,}/.test(tokens)) {
+    return MINUTE;
+  }
+  if (/[HhKk]/.test(tokens)) {
+    return hour;
+  }
+  if (/[DdeELl]/.test(tokens)) {
+    return DAY - hour;
+  }
+  if (/[Ww]/.test(tokens)) {
+    return 7 * DAY - hour;
+  }
+  if (/[MQ]/.test(tokens)) {
+    return 28 * DAY;
+  }
+  if (/[YyGg]/.test(tokens)) {
+    return 365 * DAY;
+  }
+  return 0;
 }
 
 /**

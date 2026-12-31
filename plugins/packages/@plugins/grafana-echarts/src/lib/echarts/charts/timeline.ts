@@ -17,7 +17,7 @@ import {
   timelineValueFont,
 } from 'lib/echarts/options/timeline';
 import { findOutsideDataRange, type TimeSpan } from 'lib/grafana/time/outsideRange';
-import { prepareTimeline } from 'lib/grafana/timeline/prepareTimeline';
+import { getTimelineTimeAxisUnit, prepareTimeline } from 'lib/grafana/timeline/prepareTimeline';
 import { type TimelineMode, type TimelineModel, type TimelinePrepareResult } from 'lib/grafana/timeline/types';
 import { getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
 import { getPointerTooltipOption } from 'lib/echarts/tooltip/option';
@@ -170,7 +170,7 @@ export const timelineChartModule: ChartModule = {
 
     const xAxis = mergeAxisStyle<XAXisOption>(cartesianTimeDefaultOptions.xAxis, axisStyle, {
       ...(mode === 'samples' ? getSampleAxisBounds(model, timeRange) : getTimeAxisBounds(timeRange)),
-      ...getTimeXTicks(timeRange, timeZone, plotWidth),
+      ...getTimeXTicks(timeRange, timeZone, plotWidth, getTimelineTimeAxisUnit(ctx.frames)),
       axisPointer: { snap: false },
       zlevel: options.zLevel?.axis,
     });

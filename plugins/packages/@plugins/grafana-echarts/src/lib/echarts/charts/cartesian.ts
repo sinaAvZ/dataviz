@@ -102,7 +102,7 @@ import { isNumberField } from 'lib/grafana/narrowing';
 import { getXTickSpacing } from 'lib/echarts/axes/xTickSpacing';
 import { getSeriesExtents } from 'lib/echarts/axes/yTicks';
 import { getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
-import { getTimeAxisLabelFormatter, isUtcTimeZone } from 'lib/grafana/timeAxisFormat';
+import { getTimeAxisLabelFormatter, getTimeAxisUnit, isUtcTimeZone } from 'lib/grafana/timeAxisFormat';
 import { readAnnotationDisplay, readAnnotations, type ResolvedAnnotation } from 'lib/grafana/annotations';
 import { type FieldTypedDataFrame } from 'lib/grafana/types';
 import { findOutsideDataRange } from 'lib/grafana/time/outsideRange';
@@ -326,7 +326,12 @@ function buildTimeOption(
   // align with sibling panels sharing the same range. Labels are formatted via
   // Grafana's timezone-aware formatter (ECharts' built-in date labels would
   // render in browser-local time, ignoring the dashboard timezone).
-  const xTicks = getTimeXTicks(ctx.timeRange, ctx.timeZone, plotWidth);
+  const xTicks = getTimeXTicks(
+    ctx.timeRange,
+    ctx.timeZone,
+    plotWidth,
+    numberX ? undefined : getTimeAxisUnit(ctx.frames)
+  );
   const bounds = getTimeAxisBounds(ctx.timeRange);
   // The hidden x axes of "Bar alignment", with the range of the time axis.
   // https://echarts.apache.org/en/option.html#xAxis.show

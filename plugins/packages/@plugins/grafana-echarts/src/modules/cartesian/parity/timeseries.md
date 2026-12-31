@@ -31,6 +31,7 @@ so a switch from core Time series keeps the settings ([panelChange](../../../lib
 | Legend: series show/hide + color (interactive)     | `VizLegend` writes `hideFrom`/color field-config overrides                                             | Supported    |
 | Legend: series visibility filter (names, labels)   | `legend.enableFacetedFilter` (`LegendSeriesFilter`). No pin to sidebar, collapsed groups or Select all | Partial      |
 | Axis: time zone editor                             | `timezone`: the first zone sets the time axis and the tooltip time. See "Notes / gaps"                 | Partial      |
+| Axis: custom time unit of the time field           | `time:<format>`: x-axis labels in the panel time zone, spaced by label width                           | Supported    |
 | Annotations: points and regions                    | `data.annotations` drawn as a dashed `markLine` (points, region edges) and a `markArea` band (regions) | Supported    |
 | Annotations: markers and tooltip                   | A `custom` series draws the markers under the plot, with an item tooltip. See "Notes / gaps"           | Partial      |
 | Annotations: add from the chart                    | Tooltip "Add annotation" button, ctrl/cmd + click (point), ctrl/cmd + drag (region), editor form       | Partial      |

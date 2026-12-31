@@ -5,7 +5,7 @@ import { type EChartsType } from 'lib/echarts/echarts';
 import { isOnXAxisLabels, MIN_PAN_DISTANCE, msPerPixel, panTimeRange, X_AXIS_LABEL_BAND } from 'lib/echarts/timePan';
 import { useEffect, useRef } from 'react';
 import { type TimeDrag } from '../TimeDragContext';
-import { type RangePreview, rangeTicks, startRangePreview } from './rangePreview';
+import { chartTimeAxisUnit, type RangePreview, rangeTicks, startRangePreview } from './rangePreview';
 
 /**
  * Moves the x axes only. `setOption` merges, so the series and the y axes do not change.
@@ -18,7 +18,7 @@ export function showAxisRange(
   timeZone: string,
   plotWidth: number
 ) {
-  const ticks = rangeTicks({ from, to }, timeZone, plotWidth);
+  const ticks = rangeTicks({ from, to }, timeZone, plotWidth, chartTimeAxisUnit(chart));
   // The edge labels of the last range do not stay hidden.
   const axisLabel = { showMinLabel: undefined, showMaxLabel: undefined, ...ticks.axisLabel };
   // The hidden x axes of "Bar alignment" (`getBarAlignmentAxes`) have the range of the first x axis.

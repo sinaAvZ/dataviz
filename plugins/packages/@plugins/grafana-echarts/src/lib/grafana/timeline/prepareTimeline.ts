@@ -22,6 +22,7 @@ import {
 } from '@grafana/data';
 import { MappingType } from '@grafana/schema';
 import { withSourceRowLinks } from 'lib/grafana/sourceRowLinks';
+import { isCustomTimeUnit } from 'lib/grafana/timeAxisFormat';
 import { getThresholdItems, getTimelineLegendItems } from './legend';
 import {
   type TimelineIssue,
@@ -162,6 +163,18 @@ export function spanNullValues(values: unknown[], times: number[], spanNulls: un
 }
 
 const isNumericTimeField = (field: Field) => field.type === FieldType.time && typeof field.values[0] === 'number';
+
+/** The custom unit of the time field of the first frame that the timeline draws. */
+export function getTimelineTimeAxisUnit(series: readonly DataFrame[]): string | undefined {
+  for (const frame of series) {
+    const time = frame.fields.find(isNumericTimeField);
+    if (time && frame.fields.some((field) => TIMELINE_VALUE_FIELD_TYPES.includes(field.type))) {
+      const unit = time.config.unit;
+      return isCustomTimeUnit(unit) ? unit : undefined;
+    }
+  }
+  return undefined;
+}
 
 /** Sort the frame by a field when the field is not ascending (core's internal `maybeSortFrame`). */
 function sortIfNeeded(frame: DataFrame, fieldIdx: number): DataFrame {

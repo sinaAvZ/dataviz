@@ -1,4 +1,11 @@
-import { dateTimeFormat, getTimeZone, systemDateFormats, type TimeRange } from '@grafana/data';
+import {
+  type DataFrame,
+  dateTimeFormat,
+  FieldType,
+  getTimeZone,
+  systemDateFormats,
+  type TimeRange,
+} from '@grafana/data';
 import { measureTimeAxisLabelWidth } from 'lib/grafana/axisLabelWidth';
 
 // ECharts only exposes a global `useUTC` toggle and has no arbitrary IANA
@@ -78,8 +85,36 @@ function pickTickFormatter(spanMs: number, timeZone: string): (ms: number) => st
  * axis, whose labels are ISO timestamps). Non-time strings (e.g. a categorical
  * boxplot label) fail to parse and pass through unchanged.
  */
-export function getTimeAxisLabelFormatter(timeRange: TimeRange, timeZone: string): (value: number | string) => string {
-  const formatTick = pickTickFormatter(timeRange.to.valueOf() - timeRange.from.valueOf(), timeZone);
+/**
+ * The custom time unit of the first time field, as core Time series and core State timeline.
+ * https://github.com/grafana/grafana/blob/main/public/app/core/components/TimeSeries/utils.ts
+ * https://github.com/grafana/grafana/blob/main/public/app/core/components/TimelineChart/utils.ts
+ */
+export function getTimeAxisUnit(frames: readonly DataFrame[]): string | undefined {
+  for (const frame of frames) {
+    const field = frame.fields.find((f) => f.type === FieldType.time);
+    if (field) {
+      const unit = field.config.unit;
+      return isCustomTimeUnit(unit) ? unit : undefined;
+    }
+  }
+  return undefined;
+}
+
+export function isCustomTimeUnit(unit: string | undefined): unit is string {
+  return unit != null && unit.startsWith('time:');
+}
+
+export function getTimeAxisLabelFormatter(
+  timeRange: TimeRange,
+  timeZone: string,
+  unit?: string
+): (value: number | string) => string {
+  const custom = isCustomTimeUnit(unit) ? unit.slice('time:'.length) : undefined;
+  const formatTick =
+    custom !== undefined
+      ? (ms: number) => format(ms, custom, timeZone)
+      : pickTickFormatter(timeRange.to.valueOf() - timeRange.from.valueOf(), timeZone);
 
   return (value) => {
     const ms = typeof value === 'number' ? value : Date.parse(value);
@@ -95,7 +130,7 @@ export function getTimeAxisLabelFormatter(timeRange: TimeRange, timeZone: string
  * two ends, as core samples one formatted value in `calculateSpace`.
  * https://github.com/grafana/grafana/blob/main/packages/grafana-ui/src/components/uPlot/config/UPlotAxisBuilder.ts
  */
-export function getTimeAxisLabelWidth(timeRange: TimeRange, timeZone: string, fontSize: number): number {
-  const formatter = getTimeAxisLabelFormatter(timeRange, timeZone);
+export function getTimeAxisLabelWidth(timeRange: TimeRange, timeZone: string, fontSize: number, unit?: string): number {
+  const formatter = getTimeAxisLabelFormatter(timeRange, timeZone, unit);
   return measureTimeAxisLabelWidth([formatter(timeRange.from.valueOf()), formatter(timeRange.to.valueOf())], fontSize);
 }

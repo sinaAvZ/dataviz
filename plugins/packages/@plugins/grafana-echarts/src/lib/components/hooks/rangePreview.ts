@@ -1,5 +1,5 @@
 import { type AbsoluteTimeRange, dateTime } from '@grafana/data';
-import { getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
+import { getCustomTimeAxisUnit, getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
 import { type EChartsType } from 'lib/echarts/echarts';
 import { AXIS_FONT_SIZE } from 'lib/echarts/options/base';
 import { rangeTransform, X_AXIS_LABEL_BAND } from 'lib/echarts/timePan';
@@ -19,9 +19,23 @@ const EDGE = 5;
 const AXIS_LINE = 2;
 
 /** The tick options of the time x axis for `range` (`getTimeXTicks`). */
-export function rangeTicks({ from, to }: AbsoluteTimeRange, timeZone: string, plotWidth: number) {
+export function rangeTicks({ from, to }: AbsoluteTimeRange, timeZone: string, plotWidth: number, unit?: string) {
   const timeRange = { from: dateTime(from), to: dateTime(to), raw: { from: dateTime(from), to: dateTime(to) } };
-  return getTimeXTicks(timeRange, timeZone, plotWidth);
+  return getTimeXTicks(timeRange, timeZone, plotWidth, unit);
+}
+
+/** The custom time unit of the rendered time x axis. */
+export function chartTimeAxisUnit(chart: EChartsType): string | undefined {
+  const option = chart.getOption();
+  const axes = option.xAxis;
+  const axis: unknown = Array.isArray(axes) ? axes[0] : undefined;
+  if (axis && typeof axis === 'object' && 'axisLabel' in axis) {
+    const label = axis.axisLabel;
+    if (label && typeof label === 'object' && 'formatter' in label) {
+      return getCustomTimeAxisUnit(label.formatter);
+    }
+  }
+  return undefined;
 }
 
 /** A picture of the chart that shows a time range during a gesture. */
@@ -52,6 +66,7 @@ export function startRangePreview(
   labelBand: number = X_AXIS_LABEL_BAND
 ): RangePreview | null {
   const grid = readGridRect(chart);
+  const unit = chartTimeAxisUnit(chart);
   const dom = chart.getDom();
   const canvases = Array.from(dom.querySelectorAll('canvas')).filter((c) => c.width > 0 && c.height > 0);
   if (!grid || canvases.length === 0) {
@@ -125,7 +140,7 @@ export function startRangePreview(
     show: (range) => {
       const { scale, shift } = rangeTransform(start, range, grid.width);
       plot.canvas.style.transform = strip.canvas.style.transform = `translateX(${shift}px) scaleX(${scale})`;
-      const { formatter, ...label } = rangeTicks(range, timeZone, plotWidth).axisLabel;
+      const { formatter, ...label } = rangeTicks(range, timeZone, plotWidth, unit).axisLabel;
       const values = 'customValues' in label ? label.customValues : [];
       const hidden = (i: number) =>
         ('showMinLabel' in label && i === 0) || ('showMaxLabel' in label && i === values.length - 1);
